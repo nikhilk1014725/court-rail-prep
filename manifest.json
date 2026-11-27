@@ -1,0 +1,18 @@
+{
+  "name": "Court & Rail Prep",
+  "short_name": "Court & Rail",
+  "description": "1,094-question practice bank, 15-day plan, and timed mocks for Supreme Court JCA & RRB Station Master.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f3f5f9",
+  "theme_color": "#a8326b",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
