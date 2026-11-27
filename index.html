@@ -175,6 +175,7 @@ select{border:1px solid var(--line);background:var(--paper);border-radius:10px;p
       <a href="#plan" id="tab-plan">15-day plan</a>
       <a href="#practice" id="tab-practice">Practice</a>
       <a href="#progress" id="tab-progress">Progress</a>
+      <button class="btn" id="theme-btn" type="button" title="Toggle dark/light theme" style="padding:5px 10px;font-size:.9rem">🌙</button>
     </nav>
     <div class="syncnote" id="syncnote">Loading your saved progress…</div>
   </div>
@@ -240,13 +241,15 @@ select{border:1px solid var(--line);background:var(--paper);border-radius:10px;p
     <h2>Question bank</h2>
     <p class="lede" id="bankline">Loading questions…</p>
     <div class="filters" style="margin-top:12px">
+      <label>Search<input id="f-search" type="search" placeholder="Keyword or ID…" style="border:1px solid var(--line);background:var(--paper);border-radius:10px;padding:6px 10px;width:165px"></label>
       <label>Exam<select id="f-exam"><option value="all">Both exams</option><option value="SC">Supreme Court</option><option value="RRB">Station Master</option></select></label>
       <label>Subject<select id="f-subject"><option value="all">All subjects</option></select></label>
       <label>Type<select id="f-kind"><option value="all">PYQ-style + New</option><option value="PYQ-style">PYQ-style only</option><option value="New">New only</option></select></label>
-      <label>Show<select id="f-status"><option value="all">All</option><option value="unanswered">Not attempted</option><option value="wrong">Wrong only</option><option value="right">Right only</option></select></label>
+      <label>Show<select id="f-status"><option value="all">All</option><option value="unanswered">Not attempted</option><option value="wrong">Wrong only</option><option value="right">Right only</option><option value="bookmarked">Bookmarked ★</option></select></label>
       <label>Level<select id="f-level"><option value="all">All levels</option><option>Easy</option><option>Medium</option><option>Hard</option></select></label>
       <label>Order<select id="f-order"><option value="seq">In order</option><option value="shuffle">Shuffled</option></select></label>
-      <span style="display:flex;gap:6px;align-self:flex-end">
+      <span style="display:flex;flex-wrap:wrap;gap:6px;align-self:flex-end">
+        <button class="btn" id="mock-sprint" type="button" title="15 random questions from current filter · 15 min">15-Q Sprint</button>
         <button class="btn" id="mock-sc" type="button">SC mock (100 Q · 90 min)</button>
         <button class="btn" id="mock-rrb" type="button">RRB mock (100 Q · 120 min)</button>
       </span>
@@ -268,8 +271,10 @@ select{border:1px solid var(--line);background:var(--paper);border-radius:10px;p
     <h2>Progress</h2>
     <p class="lede">Accuracy below 60% is marked red: practise those topics again first.</p>
     <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;align-items:center">
+      <button class="btn primary" id="weak-drill" type="button">Practise weak topics (&lt;60%)</button>
       <button class="btn" id="exp-progress" type="button">Export progress (.json)</button>
       <label class="btn" style="display:inline-flex;align-items:center;gap:6px">Import progress<input id="imp-progress" type="file" accept=".json,application/json" hidden></label>
+      <button class="btn" id="reset-progress" type="button" style="color:var(--bad)">Reset all</button>
       <span id="io-msg" class="muted" style="font-size:.85rem;color:var(--muted)"></span>
     </div>
     <div class="kpis" id="kpis"></div>
@@ -370,8 +375,9 @@ const byId = new Map();
 let answers = {};           // qid -> {p, c, t}
 let planDone = {};          // "d1" -> true
 let mocks = [];             // [{id, kind, at, score, right, wrong, skipped, total, max}]
+let bookmarks = {};         // qid -> true
 let store = null;           // {saveAnswer, savePlan, saveMock, mode}
-const F = {exam:"all", subject:"all", topics:null, topicLabel:"", kind:"all", status:"all", level:"all", order:"seq"};
+const F = {exam:"all", subject:"all", topics:null, topicLabel:"", kind:"all", status:"all", level:"all", order:"seq", search:""};
 let list = [];              // current filtered ids
 let pos = 0;
 let shuffleSeed = Math.random();
@@ -456,7 +462,7 @@ function renderPlan(){
 
 // ---------- Filters ----------
 function syncFilterUI(){
-  $("f-exam").value=F.exam; $("f-subject").value=F.subject; $("f-kind").value=F.kind; $("f-status").value=F.status; $("f-level").value=F.level; $("f-order").value=F.order;
+  $("f-exam").value=F.exam; $("f-subject").value=F.subject; $("f-kind").value=F.kind; $("f-status").value=F.status; $("f-level").value=F.level; $("f-order").value=F.order; $("f-search").value=F.search;
   const ac=$("activechip"); ac.replaceChildren();
   if(F.topics){ ac.hidden=false; ac.append(document.createTextNode("Showing: "+F.topicLabel+" ")); const x=el("button",null,"Clear ×"); x.type="button"; x.onclick=()=>{F.topics=null; F.topicLabel=""; syncFilterUI(); applyFilters(true);}; ac.append(x); }
   else ac.hidden=true;
@@ -465,22 +471,26 @@ function hash01(s){ let h=2166136261; for(let i=0;i<s.length;i++){ h^=s.charCode
 function applyFilters(reset){
   if(mock) return;
   const cur = list[pos];
+  const kw = (F.search||"").trim().toLowerCase();
   list = Q.filter(q=>{
     if(F.exam!=="all" && !q.exam.includes(F.exam)) return false;
     if(F.subject!=="all" && q.subject!==F.subject) return false;
     if(F.topics && !F.topics.has(q.topic)) return false;
     if(F.kind!=="all" && q.kind!==F.kind) return false;
     if(F.level!=="all" && q.level!==F.level) return false;
+    if(kw && !(q.id.toLowerCase().includes(kw) || q.topic.toLowerCase().includes(kw) || q.q.toLowerCase().includes(kw))) return false;
     const a=answers[q.id];
     if(F.status==="unanswered" && a) return false;
     if(F.status==="wrong" && !(a && !a.c)) return false;
     if(F.status==="right" && !(a && a.c)) return false;
+    if(F.status==="bookmarked" && !bookmarks[q.id]) return false;
     return true;
   }).map(q=>q.id);
   if(F.order==="shuffle") list.sort((a,b)=>hash01(a)-hash01(b));
   pos = reset ? 0 : Math.max(0, list.indexOf(cur));
   renderIndex(); renderCard();
 }
+$("f-search").addEventListener("input",e=>{ F.search=e.target.value; applyFilters(true); });
 for(const [id,key] of [["f-exam","exam"],["f-subject","subject"],["f-kind","kind"],["f-status","status"],["f-level","level"],["f-order","order"]]){
   $(id).addEventListener("change",e=>{ F[key]=e.target.value; if(key==="order") shuffleSeed=Math.random(); if(key==="subject"){F.topics=null;} syncFilterUI(); applyFilters(true); });
 }
@@ -545,6 +555,10 @@ function renderCard(){
   head.append(el("span","chip",q.subject), el("span","chip",q.topic), el("span","chip",q.level));
   head.append(el("span","chip"+(q.kind==="PYQ-style"?" pyq":""), q.kind==="PYQ-style"? ("PYQ-style"+(q.pyq?" · "+q.pyq:"")) : "New"));
   examChips(q, head);
+  const bm=el("button","btn",bookmarks[q.id]?"★ Saved":"☆ Save"); bm.type="button"; bm.style.cssText="padding:2px 9px;font-size:.78rem;border-radius:999px";
+  if(bookmarks[q.id]) bm.style.borderColor="var(--accent)";
+  bm.onclick=()=>{ if(bookmarks[q.id]) delete bookmarks[q.id]; else bookmarks[q.id]=true; safeLS("crp_state",{answers,plan:planDone,mocks,bookmarks}); if(F.status==="bookmarked") applyFilters(false); else renderCard(); };
+  head.append(bm);
   card.append(head);
   renderQText(card, q.q);
   const opts=el("div","opts");
@@ -607,6 +621,10 @@ function startMock(kind){
          ...sample(by(q=>q.exam.includes("SC")&&(q.subject==="Numerical Aptitude"||q.subject==="Data Interpretation")),25),
          ...sample(by(q=>q.exam.includes("SC")&&q.subject==="General English"),25),
          ...sample(by(q=>q.exam.includes("SC")&&(q.subject==="General Awareness"||q.subject==="General Science")),25)];
+  } else if(kind==="SPRINT"){
+    const pool=list.length? list : Q.map(q=>q.id);
+    ids=sample(pool, Math.min(15, pool.length));
+    if(!ids.length) return;
   } else {
     const di=sample(by(q=>q.subject==="Data Interpretation"),30);
     const ma=sample(by(q=>q.exam.includes("RRB")&&(q.subject==="Numerical Aptitude"||q.subject==="General Science")),30);
@@ -614,7 +632,7 @@ function startMock(kind){
     const reas=sample(by(q=>q.exam.includes("RRB")&&q.subject==="Reasoning"),28);
     ids=[...ma,...di,...reas.slice(0,8),...rc,...reas.slice(8)];
   }
-  mock={kind, ids, picks:{}, start:Date.now(), limitMs:(kind==="SC"?90:120)*60000, done:false, neg: kind==="SC"?0.25:1/3};
+  mock={kind, ids, picks:{}, start:Date.now(), limitMs:(kind==="SPRINT"?15:kind==="SC"?90:120)*60000, done:false, neg: kind==="RRB"?1/3:0.25};
   pos=0; renderMockBar(); renderCard();
   mock.timer=setInterval(renderMockBar,1000);
 }
@@ -627,8 +645,8 @@ function renderMockBar(){
   const left=mock.limitMs-(Date.now()-mock.start);
   if(!mock.done && left<=0){ finishMock(); return; }
   if(mock.done){ renderMockResult(bar); return; }
-  bar.append(el("b",null,(mock.kind==="SC"?"Supreme Court":"Station Master")+" mock"), el("span","timer",fmt(left)+" left"),
-    el("span",null,`${Object.keys(mock.picks).length}/${mock.ids.length} answered · −${mock.kind==="SC"?"0.25":"⅓"} per wrong`));
+  bar.append(el("b",null,(mock.kind==="SPRINT"?"15-Q Sprint":mock.kind==="SC"?"Supreme Court mock":"Station Master mock")), el("span","timer",fmt(left)+" left"),
+    el("span",null,`${Object.keys(mock.picks).length}/${mock.ids.length} answered · −${mock.kind==="RRB"?"⅓":"0.25"} per wrong`));
   const sub=el("button","btn primary","Submit test"); sub.type="button"; sub.onclick=finishMock;
   const quit=el("button","btn","Quit without saving"); quit.type="button"; quit.onclick=()=>{ clearInterval(mock.timer); mock=null; renderMockBar(); applyFilters(true); };
   bar.append(sub,quit);
@@ -664,6 +682,7 @@ function renderPalette(){
     if(i===pos) b.classList.add("cur");
     b.onclick=()=>{pos=i; renderCard();}; p.append(b); });
 }
+$("mock-sprint").onclick=()=>startMock("SPRINT");
 $("mock-sc").onclick=()=>startMock("SC");
 $("mock-rrb").onclick=()=>startMock("RRB");
 
@@ -701,8 +720,8 @@ function renderProgress(){
 // ---------- Storage ----------
 function localStore(note){
   const saved=safeLS("crp_state")||{};
-  answers=saved.answers||{}; planDone=saved.plan||{}; mocks=saved.mocks||[];
-  const persist=()=>safeLS("crp_state",{answers,plan:planDone,mocks});
+  answers=saved.answers||{}; planDone=saved.plan||{}; mocks=saved.mocks||[]; bookmarks=saved.bookmarks||{};
+  const persist=()=>safeLS("crp_state",{answers,plan:planDone,mocks,bookmarks});
   $("syncnote").textContent=note;
   return {mode:"local", saveAnswer:persist, clearAnswer:persist, savePlan:persist, saveMock:persist};
 }
@@ -745,9 +764,43 @@ function refreshViews(){
   if(!$("view-practice").hidden){ renderIndex(); if(!mock) renderCard(); }
 }
 
+// ---------- Theme toggle ----------
+(function(){
+  const saved=safeLS("crp_theme");
+  const apply=t=>{
+    if(t==="dark"||t==="light") document.documentElement.setAttribute("data-theme",t);
+    else document.documentElement.removeAttribute("data-theme");
+    const isDark = t==="dark" || (!t && matchMedia("(prefers-color-scheme:dark)").matches);
+    $("theme-btn").textContent = isDark ? "☀️" : "🌙";
+  };
+  apply(saved);
+  $("theme-btn").onclick=()=>{
+    const cur=document.documentElement.getAttribute("data-theme") || (matchMedia("(prefers-color-scheme:dark)").matches?"dark":"light");
+    const nxt=cur==="dark"?"light":"dark";
+    safeLS("crp_theme",nxt); apply(nxt);
+  };
+})();
+
+// ---------- Weak topics & Reset ----------
+$("weak-drill").onclick=()=>{
+  const weak=new Set();
+  for(const [subj,topics] of topicsBySubject()){
+    for(const [tp,ids] of topics){ const s=stat(ids); if(s.acc!=null && s.acc<60) weak.add(tp); }
+  }
+  if(!weak.size){ $("io-msg").textContent="No topics below 60% yet — keep practising!"; return; }
+  Object.assign(F,{exam:"all",subject:"all",topics:weak,topicLabel:"Weak topics (<60%)",status:"all",kind:"all",level:"all",search:""});
+  syncFilterUI(); applyFilters(true); location.hash="practice";
+};
+$("reset-progress").onclick=()=>{
+  if(!confirm("Clear all your answers, bookmarks, mock history, and plan ticks on this device?")) return;
+  answers={}; planDone={}; mocks=[]; bookmarks={};
+  safeLS("crp_state",{answers,plan:planDone,mocks,bookmarks});
+  refreshViews(); $("io-msg").textContent="Progress cleared.";
+};
+
 // ---------- Export / Import Progress ----------
 $("exp-progress").onclick=()=>{
-  const blob=new Blob([JSON.stringify({answers,plan:planDone,mocks,exportedAt:new Date().toISOString()},null,2)],{type:"application/json"});
+  const blob=new Blob([JSON.stringify({answers,plan:planDone,mocks,bookmarks,exportedAt:new Date().toISOString()},null,2)],{type:"application/json"});
   const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download="court-rail-progress.json"; a.click();
   setTimeout(()=>URL.revokeObjectURL(a.href),1000);
   $("io-msg").textContent="Exported.";
@@ -758,8 +811,9 @@ $("imp-progress").onchange=async e=>{
     const d=JSON.parse(await f.text());
     if(d.answers && typeof d.answers==="object") Object.assign(answers, d.answers);
     if(d.plan && typeof d.plan==="object") Object.assign(planDone, d.plan);
+    if(d.bookmarks && typeof d.bookmarks==="object") Object.assign(bookmarks, d.bookmarks);
     if(Array.isArray(d.mocks)){ const seen=new Set(mocks.map(m=>m.id)); for(const m of d.mocks) if(m&&m.id&&!seen.has(m.id)) mocks.push(m); }
-    safeLS("crp_state",{answers,plan:planDone,mocks});
+    safeLS("crp_state",{answers,plan:planDone,mocks,bookmarks});
     if(store && store.mode==="db"){
       for(const [qid,rec] of Object.entries(answers)){ const q=byId.get(qid); if(q) store.saveAnswer(q,rec); }
       store.savePlan(planDone);
