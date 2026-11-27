@@ -8,6 +8,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/svg+xml" href="icon.svg">
 <link rel="apple-touch-icon" href="icon.svg">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,750&family=Hind:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <style>
@@ -175,11 +176,36 @@ select{border:1px solid var(--line);background:var(--paper);border-radius:10px;p
       <a href="#plan" id="tab-plan">15-day plan</a>
       <a href="#practice" id="tab-practice">Practice</a>
       <a href="#progress" id="tab-progress">Progress</a>
+      <button class="btn" id="auth-btn" type="button" style="padding:5px 10px;font-size:.85rem">Sign in</button>
       <button class="btn" id="theme-btn" type="button" title="Toggle dark/light theme" style="padding:5px 10px;font-size:.9rem">🌙</button>
     </nav>
     <div class="syncnote" id="syncnote">Loading your saved progress…</div>
   </div>
 </header>
+
+<div id="auth-modal" hidden style="position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.5);display:grid;place-items:center;padding:16px">
+  <div style="background:var(--paper);border:1px solid var(--line);border-radius:16px;padding:20px;max-width:380px;width:100%">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+      <h3 id="auth-title">Sign in to sync progress</h3>
+      <button class="btn" id="auth-close" type="button" style="padding:2px 9px">✕</button>
+    </div>
+    <p id="auth-desc" style="font-size:.88rem;color:var(--muted);margin:0 0 12px">Save your answers, bookmarks, and mock scores across all your devices.</p>
+    <div id="auth-signed-in" hidden>
+      <p id="auth-who" style="font-size:.95rem;margin:0 0 12px"></p>
+      <button class="btn" id="auth-logout" type="button" style="width:100%;color:var(--bad)">Sign out</button>
+    </div>
+    <form id="auth-form" style="display:grid;gap:10px">
+      <input id="auth-name" type="text" placeholder="Your name (for new account)" style="border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:9px 11px">
+      <input id="auth-email" type="email" required placeholder="Email address" style="border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:9px 11px">
+      <input id="auth-pass" type="password" required minlength="6" placeholder="Password (min 6 chars)" style="border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:9px 11px">
+      <div style="display:flex;gap:8px">
+        <button class="btn primary" id="auth-signin-btn" type="submit" style="flex:1">Sign in</button>
+        <button class="btn" id="auth-signup-btn" type="button" style="flex:1">Create account</button>
+      </div>
+      <p id="auth-msg" style="font-size:.85rem;margin:0;color:var(--muted)"></p>
+    </form>
+  </div>
+</div>
 
 <main class="wrap">
   <!-- PLAN -->
@@ -557,7 +583,7 @@ function renderCard(){
   examChips(q, head);
   const bm=el("button","btn",bookmarks[q.id]?"★ Saved":"☆ Save"); bm.type="button"; bm.style.cssText="padding:2px 9px;font-size:.78rem;border-radius:999px";
   if(bookmarks[q.id]) bm.style.borderColor="var(--accent)";
-  bm.onclick=()=>{ if(bookmarks[q.id]) delete bookmarks[q.id]; else bookmarks[q.id]=true; safeLS("crp_state",{answers,plan:planDone,mocks,bookmarks}); if(F.status==="bookmarked") applyFilters(false); else renderCard(); };
+  bm.onclick=()=>{ if(bookmarks[q.id]) delete bookmarks[q.id]; else bookmarks[q.id]=true; store && store.saveBookmarks ? store.saveBookmarks() : safeLS("crp_state",{answers,plan:planDone,mocks,bookmarks}); if(F.status==="bookmarked") applyFilters(false); else renderCard(); };
   head.append(bm);
   card.append(head);
   renderQText(card, q.q);
@@ -717,46 +743,147 @@ function renderProgress(){
   }
 }
 
-// ---------- Storage ----------
+// ---------- Storage & Supabase Cloud Sync ----------
+const SB_URL = "https://yghgnwmfahefpadnbhfx.supabase.co";
+const SB_KEY = "sb_publishable_dpCRd8681qpIU7qiArG3tw_yOY8QduT";
+let sb = null, sbUser = null, syncTimer = null;
+
 function localStore(note){
   const saved=safeLS("crp_state")||{};
   answers=saved.answers||{}; planDone=saved.plan||{}; mocks=saved.mocks||[]; bookmarks=saved.bookmarks||{};
   const persist=()=>safeLS("crp_state",{answers,plan:planDone,mocks,bookmarks});
   $("syncnote").textContent=note;
-  return {mode:"local", saveAnswer:persist, clearAnswer:persist, savePlan:persist, saveMock:persist};
+  return {mode:"local", saveAnswer:persist, clearAnswer:persist, savePlan:persist, saveMock:persist, saveBookmarks:persist, syncNow:persist};
 }
-async function initStore(){
+
+function scheduleCloudSync(){
+  safeLS("crp_state",{answers,plan:planDone,mocks,bookmarks});
+  if(!sb || !sbUser) return;
+  clearTimeout(syncTimer);
+  syncTimer = setTimeout(async ()=>{
+    try{
+      const vals = Object.values(answers);
+      const attempted = vals.length;
+      const correct = vals.filter(x=>x && x.c).length;
+      const accuracy = attempted ? Math.round(100*correct/attempted) : 0;
+      const plan_days = Object.values(planDone).filter(Boolean).length;
+      const name = (sbUser.user_metadata && sbUser.user_metadata.display_name) || sbUser.email.split("@")[0];
+      const { error } = await sb.from("user_progress").upsert({
+        user_id: sbUser.id,
+        email: sbUser.email,
+        display_name: name,
+        attempted,
+        correct,
+        accuracy,
+        plan_days,
+        mocks_count: mocks.length,
+        state: {answers, plan:planDone, mocks, bookmarks},
+        updated_at: new Date().toISOString()
+      }, { onConflict: "user_id" });
+      if(error) $("syncnote").textContent = "Cloud sync paused (" + error.message + "). Saved locally.";
+      else $("syncnote").textContent = `Signed in as ${name} (${sbUser.email}) · Synced to cloud ✓`;
+    }catch(e){
+      $("syncnote").textContent = "Offline — progress saved on this device and will sync when online.";
+    }
+  }, 500);
+}
+
+async function loadCloudState(user){
+  sbUser = user;
+  const name = (user.user_metadata && user.user_metadata.display_name) || user.email.split("@")[0];
+  $("auth-btn").textContent = "👤 " + name;
+  $("syncnote").textContent = `Signed in as ${name} · Syncing…`;
   try{
-    const db = window.claude ? await window.claude.use("db") : null;
-    const user = window.claude ? await window.claude.use("user") : null;
-    const uid = user ? await user.id() : null;
-    if(!db || !uid) return localStore("Progress is saved on this device (works offline). Use Export / Import in Progress to transfer across devices.");
-    const col = db.collection("data/users/"+uid);
-    const queue = new Map(); let busy=false;
-    const pump = async ()=>{ if(busy) return; busy=true;
-      while(queue.size){ const [path,job]=queue.entries().next().value; queue.delete(path);
-        try{ await job(); }catch(e){ if(e && e.code==="invalid_argument"){ $("syncnote").textContent="You can view this page but your answers can't be saved to your account here."; } else { $("syncnote").textContent="Couldn't save the last answer. It will retry on your next answer."; } } }
-      busy=false; };
-    const write=(docId,fn)=>{ queue.set(docId,fn); pump(); };
-    let first=true;
-    const t=setTimeout(()=>{ if(first) $("syncnote").textContent="Can't reach your saved progress yet. Answers still save when the connection returns."; },10000);
-    col.onSnapshot(snap=>{
-      if(!snap.metadata.fromCache){ clearTimeout(t); }
-      const a={}; let p={}; const ms=[];
-      for(const d of snap.docs){ const v=d.data(); if(!v) continue;
-        if(d.id==="plan") p=v.done||{};
-        else if(d.id.startsWith("q_")) a[d.id.slice(2)]={p:v.p,c:v.c,t:v.t};
-        else if(d.id.startsWith("mock_")) ms.push(v); }
-      answers=a; planDone=p; mocks=ms;
-      if(first){ first=false; $("syncnote").textContent="Progress saved to your Claude account (works on phone and laptop)."; }
+    const { data, error } = await sb.from("user_progress").select("state").eq("user_id", user.id).maybeSingle();
+    if(error){ $("syncnote").textContent = "Cloud load note: " + error.message; return; }
+    if(data && data.state){
+      const cs = data.state;
+      if(cs.answers) answers = Object.assign({}, cs.answers, answers);
+      if(cs.plan) planDone = Object.assign({}, cs.plan, planDone);
+      if(cs.bookmarks) bookmarks = Object.assign({}, cs.bookmarks, bookmarks);
+      if(Array.isArray(cs.mocks)){
+        const seen = new Set(mocks.map(m=>m.id));
+        for(const m of cs.mocks) if(m && m.id && !seen.has(m.id)) mocks.push(m);
+      }
+      safeLS("crp_state",{answers,plan:planDone,mocks,bookmarks});
       refreshViews();
-    }, e=>{ clearTimeout(t); $("syncnote").textContent="Saved progress is unavailable right now ("+(e&&e.code||"error")+")."; });
-    return {mode:"db",
-      saveAnswer:(q,rec)=>write("q_"+q.id,()=>col.doc("q_"+q.id).set({qid:q.id, subject:q.subject, topic:q.topic, p:rec.p, c:rec.c, t:rec.t})),
-      clearAnswer:(qid)=>write("q_"+qid,()=>col.doc("q_"+qid).delete()),
-      savePlan:(done)=>write("plan",()=>col.doc("plan").set({done:{...done}})),
-      saveMock:(m)=>write(m.id,()=>col.doc(m.id).set({...m}))};
-  }catch(e){ return localStore("Progress is saved on this device only."); }
+    }
+    scheduleCloudSync();
+  }catch(e){ $("syncnote").textContent = "Offline — using local saved progress."; }
+}
+
+function updateAuthModal(){
+  if(sbUser){
+    const name = (sbUser.user_metadata && sbUser.user_metadata.display_name) || sbUser.email;
+    $("auth-title").textContent = "Your Account";
+    $("auth-form").hidden = true;
+    $("auth-signed-in").hidden = false;
+    $("auth-who").textContent = `Signed in as ${name} (${sbUser.email}). Your progress syncs automatically.`;
+  } else {
+    $("auth-title").textContent = "Sign in to sync progress";
+    $("auth-form").hidden = false;
+    $("auth-signed-in").hidden = true;
+    $("auth-msg").textContent = "";
+  }
+}
+
+$("auth-btn").onclick = ()=>{ updateAuthModal(); $("auth-modal").hidden = false; };
+$("auth-close").onclick = ()=>{ $("auth-modal").hidden = true; };
+$("auth-modal").onclick = e=>{ if(e.target===$("auth-modal")) $("auth-modal").hidden = true; };
+
+$("auth-form").onsubmit = async e=>{
+  e.preventDefault();
+  if(!sb){ $("auth-msg").textContent = "Offline — connect to the internet to sign in."; return; }
+  const email = $("auth-email").value.trim(), password = $("auth-pass").value;
+  $("auth-msg").textContent = "Signing in…";
+  const { data, error } = await sb.auth.signInWithPassword({ email, password });
+  if(error){ $("auth-msg").textContent = error.message; return; }
+  $("auth-modal").hidden = true;
+  if(data.user) await loadCloudState(data.user);
+};
+
+$("auth-signup-btn").onclick = async ()=>{
+  if(!sb){ $("auth-msg").textContent = "Offline — connect to the internet to create an account."; return; }
+  const name = $("auth-name").value.trim(), email = $("auth-email").value.trim(), password = $("auth-pass").value;
+  if(!email || password.length<6){ $("auth-msg").textContent = "Enter a valid email and password (6+ chars)."; return; }
+  $("auth-msg").textContent = "Creating account…";
+  const { data, error } = await sb.auth.signUp({ email, password, options:{ data:{ display_name: name || email.split("@")[0] } } });
+  if(error){ $("auth-msg").textContent = error.message; return; }
+  if(data.session && data.user){
+    $("auth-modal").hidden = true;
+    await loadCloudState(data.user);
+  } else {
+    $("auth-msg").textContent = "Account created! Check your email to confirm, then sign in.";
+  }
+};
+
+$("auth-logout").onclick = async ()=>{
+  if(sb) await sb.auth.signOut();
+  sbUser = null;
+  $("auth-btn").textContent = "Sign in";
+  $("syncnote").textContent = "Signed out. Progress is saved on this device only.";
+  $("auth-modal").hidden = true;
+};
+
+async function initStore(){
+  const ls = localStore("Progress is saved on this device. Sign in (top right) to sync across devices.");
+  try{
+    if(!window.supabase) return ls;
+    sb = window.supabase.createClient(SB_URL, SB_KEY);
+    const { data } = await sb.auth.getSession();
+    if(data && data.session && data.session.user){
+      await loadCloudState(data.session.user);
+    }
+    return {
+      mode:"supabase",
+      saveAnswer:scheduleCloudSync,
+      clearAnswer:scheduleCloudSync,
+      savePlan:scheduleCloudSync,
+      saveMock:scheduleCloudSync,
+      saveBookmarks:scheduleCloudSync,
+      syncNow:scheduleCloudSync
+    };
+  }catch(e){ return ls; }
 }
 function refreshViews(){
   if(!$("view-progress").hidden) renderProgress();
@@ -792,9 +919,9 @@ $("weak-drill").onclick=()=>{
   syncFilterUI(); applyFilters(true); location.hash="practice";
 };
 $("reset-progress").onclick=()=>{
-  if(!confirm("Clear all your answers, bookmarks, mock history, and plan ticks on this device?")) return;
+  if(!confirm("Clear all your answers, bookmarks, mock history, and plan ticks?")) return;
   answers={}; planDone={}; mocks=[]; bookmarks={};
-  safeLS("crp_state",{answers,plan:planDone,mocks,bookmarks});
+  store && store.syncNow ? store.syncNow() : safeLS("crp_state",{answers,plan:planDone,mocks,bookmarks});
   refreshViews(); $("io-msg").textContent="Progress cleared.";
 };
 
@@ -813,11 +940,7 @@ $("imp-progress").onchange=async e=>{
     if(d.plan && typeof d.plan==="object") Object.assign(planDone, d.plan);
     if(d.bookmarks && typeof d.bookmarks==="object") Object.assign(bookmarks, d.bookmarks);
     if(Array.isArray(d.mocks)){ const seen=new Set(mocks.map(m=>m.id)); for(const m of d.mocks) if(m&&m.id&&!seen.has(m.id)) mocks.push(m); }
-    safeLS("crp_state",{answers,plan:planDone,mocks,bookmarks});
-    if(store && store.mode==="db"){
-      for(const [qid,rec] of Object.entries(answers)){ const q=byId.get(qid); if(q) store.saveAnswer(q,rec); }
-      store.savePlan(planDone);
-    }
+    store && store.syncNow ? store.syncNow() : safeLS("crp_state",{answers,plan:planDone,mocks,bookmarks});
     refreshViews(); $("io-msg").textContent="Progress imported.";
   }catch(err){ $("io-msg").textContent="Could not read that file."; }
   e.target.value="";
