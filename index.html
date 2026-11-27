@@ -176,7 +176,9 @@ select{border:1px solid var(--line);background:var(--paper);border-radius:10px;p
       <a href="#plan" id="tab-plan">15-day plan</a>
       <a href="#practice" id="tab-practice">Practice</a>
       <a href="#progress" id="tab-progress">Progress</a>
-      <button class="btn" id="auth-btn" type="button" style="padding:5px 10px;font-size:.85rem">Sign in</button>
+      <button class="btn" id="auth-signin-nav" type="button" style="padding:5px 10px;font-size:.85rem">Sign in</button>
+      <button class="btn primary" id="auth-signup-nav" type="button" style="padding:5px 10px;font-size:.85rem">Sign up</button>
+      <button class="btn" id="auth-btn" type="button" hidden style="padding:5px 10px;font-size:.85rem"></button>
       <button class="btn" id="theme-btn" type="button" title="Toggle dark/light theme" style="padding:5px 10px;font-size:.9rem">🌙</button>
     </nav>
     <div class="syncnote" id="syncnote">Loading your saved progress…</div>
@@ -195,13 +197,11 @@ select{border:1px solid var(--line);background:var(--paper);border-radius:10px;p
       <button class="btn" id="auth-logout" type="button" style="width:100%;color:var(--bad)">Sign out</button>
     </div>
     <form id="auth-form" style="display:grid;gap:10px">
-      <input id="auth-name" type="text" placeholder="Your name (for new account)" style="border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:9px 11px">
+      <input id="auth-name" type="text" placeholder="Your name" style="border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:9px 11px">
       <input id="auth-email" type="email" required placeholder="Email address" style="border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:9px 11px">
       <input id="auth-pass" type="password" required minlength="6" placeholder="Password (min 6 chars)" style="border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:9px 11px">
-      <div style="display:flex;gap:8px">
-        <button class="btn primary" id="auth-signin-btn" type="submit" style="flex:1">Sign in</button>
-        <button class="btn" id="auth-signup-btn" type="button" style="flex:1">Create account</button>
-      </div>
+      <button class="btn primary" id="auth-submit-btn" type="submit" style="width:100%">Sign in</button>
+      <button class="btn" id="auth-switch-btn" type="button" style="width:100%;font-size:.85rem">New here? Sign up</button>
       <p id="auth-msg" style="font-size:.85rem;margin:0;color:var(--muted)"></p>
     </form>
   </div>
@@ -791,6 +791,9 @@ function scheduleCloudSync(){
 async function loadCloudState(user){
   sbUser = user;
   const name = (user.user_metadata && user.user_metadata.display_name) || user.email.split("@")[0];
+  $("auth-signin-nav").hidden = true;
+  $("auth-signup-nav").hidden = true;
+  $("auth-btn").hidden = false;
   $("auth-btn").textContent = "👤 " + name;
   $("syncnote").textContent = `Signed in as ${name} · Syncing…`;
   try{
@@ -812,7 +815,10 @@ async function loadCloudState(user){
   }catch(e){ $("syncnote").textContent = "Offline — using local saved progress."; }
 }
 
-function updateAuthModal(){
+let authMode = "signin";
+
+function updateAuthModal(mode){
+  if(mode) authMode = mode;
   if(sbUser){
     const name = (sbUser.user_metadata && sbUser.user_metadata.display_name) || sbUser.email;
     $("auth-title").textContent = "Your Account";
@@ -820,21 +826,42 @@ function updateAuthModal(){
     $("auth-signed-in").hidden = false;
     $("auth-who").textContent = `Signed in as ${name} (${sbUser.email}). Your progress syncs automatically.`;
   } else {
-    $("auth-title").textContent = "Sign in to sync progress";
     $("auth-form").hidden = false;
     $("auth-signed-in").hidden = true;
     $("auth-msg").textContent = "";
+    const isSignup = authMode === "signup";
+    $("auth-title").textContent = isSignup ? "Create account to sync progress" : "Sign in to sync progress";
+    $("auth-name").hidden = !isSignup;
+    $("auth-submit-btn").textContent = isSignup ? "Sign up" : "Sign in";
+    $("auth-switch-btn").textContent = isSignup ? "Already have an account? Sign in" : "New here? Sign up";
   }
 }
 
+$("auth-signin-nav").onclick = ()=>{ updateAuthModal("signin"); $("auth-modal").hidden = false; };
+$("auth-signup-nav").onclick = ()=>{ updateAuthModal("signup"); $("auth-modal").hidden = false; };
 $("auth-btn").onclick = ()=>{ updateAuthModal(); $("auth-modal").hidden = false; };
+$("auth-switch-btn").onclick = ()=>{ updateAuthModal(authMode === "signin" ? "signup" : "signin"); };
 $("auth-close").onclick = ()=>{ $("auth-modal").hidden = true; };
 $("auth-modal").onclick = e=>{ if(e.target===$("auth-modal")) $("auth-modal").hidden = true; };
 
 $("auth-form").onsubmit = async e=>{
   e.preventDefault();
-  if(!sb){ $("auth-msg").textContent = "Offline — connect to the internet to sign in."; return; }
+  if(!sb){ $("auth-msg").textContent = "Offline — connect to the internet to continue."; return; }
   const email = $("auth-email").value.trim(), password = $("auth-pass").value;
+  if(authMode === "signup"){
+    const name = $("auth-name").value.trim();
+    if(!email || password.length<6){ $("auth-msg").textContent = "Enter a valid email and password (6+ chars)."; return; }
+    $("auth-msg").textContent = "Creating account…";
+    const { data, error } = await sb.auth.signUp({ email, password, options:{ data:{ display_name: name || email.split("@")[0] } } });
+    if(error){ $("auth-msg").textContent = error.message; return; }
+    if(data.session && data.user){
+      $("auth-modal").hidden = true;
+      await loadCloudState(data.user);
+    } else {
+      $("auth-msg").textContent = "Account created! Check your email to confirm, then sign in.";
+    }
+    return;
+  }
   $("auth-msg").textContent = "Signing in…";
   const { data, error } = await sb.auth.signInWithPassword({ email, password });
   if(error){ $("auth-msg").textContent = error.message; return; }
@@ -842,25 +869,13 @@ $("auth-form").onsubmit = async e=>{
   if(data.user) await loadCloudState(data.user);
 };
 
-$("auth-signup-btn").onclick = async ()=>{
-  if(!sb){ $("auth-msg").textContent = "Offline — connect to the internet to create an account."; return; }
-  const name = $("auth-name").value.trim(), email = $("auth-email").value.trim(), password = $("auth-pass").value;
-  if(!email || password.length<6){ $("auth-msg").textContent = "Enter a valid email and password (6+ chars)."; return; }
-  $("auth-msg").textContent = "Creating account…";
-  const { data, error } = await sb.auth.signUp({ email, password, options:{ data:{ display_name: name || email.split("@")[0] } } });
-  if(error){ $("auth-msg").textContent = error.message; return; }
-  if(data.session && data.user){
-    $("auth-modal").hidden = true;
-    await loadCloudState(data.user);
-  } else {
-    $("auth-msg").textContent = "Account created! Check your email to confirm, then sign in.";
-  }
-};
-
 $("auth-logout").onclick = async ()=>{
   if(sb) await sb.auth.signOut();
   sbUser = null;
-  $("auth-btn").textContent = "Sign in";
+  $("auth-btn").hidden = true;
+  $("auth-btn").textContent = "";
+  $("auth-signin-nav").hidden = false;
+  $("auth-signup-nav").hidden = false;
   $("syncnote").textContent = "Signed out. Progress is saved on this device only.";
   $("auth-modal").hidden = true;
 };
