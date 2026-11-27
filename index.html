@@ -756,37 +756,53 @@ function localStore(note){
   return {mode:"local", saveAnswer:persist, clearAnswer:persist, savePlan:persist, saveMock:persist, saveBookmarks:persist, syncNow:persist};
 }
 
+let syncDirty = false;
+
+async function flushCloudSync(){
+  clearTimeout(syncTimer);
+  if(!syncDirty || !sb || !sbUser) return;
+  syncDirty = false;
+  try{
+    const vals = Object.values(answers);
+    const attempted = vals.length;
+    const correct = vals.filter(x=>x && x.c).length;
+    const accuracy = attempted ? Math.round(100*correct/attempted) : 0;
+    const plan_days = Object.values(planDone).filter(Boolean).length;
+    const name = (sbUser.user_metadata && sbUser.user_metadata.display_name) || sbUser.email.split("@")[0];
+    const { error } = await sb.from("user_progress").upsert({
+      user_id: sbUser.id,
+      email: sbUser.email,
+      display_name: name,
+      attempted,
+      correct,
+      accuracy,
+      plan_days,
+      mocks_count: mocks.length,
+      state: {answers, plan:planDone, mocks, bookmarks},
+      updated_at: new Date().toISOString()
+    }, { onConflict: "user_id" });
+    if(error){
+      syncDirty = true;
+      $("syncnote").textContent = "Cloud sync paused (" + error.message + "). Saved locally.";
+    } else {
+      $("syncnote").textContent = `Signed in as ${name} (${sbUser.email}) · Synced to cloud ✓`;
+    }
+  }catch(e){
+    syncDirty = true;
+    $("syncnote").textContent = "Offline — progress saved on this device and will sync when online.";
+  }
+}
+
 function scheduleCloudSync(){
   safeLS("crp_state",{answers,plan:planDone,mocks,bookmarks});
   if(!sb || !sbUser) return;
+  syncDirty = true;
   clearTimeout(syncTimer);
-  syncTimer = setTimeout(async ()=>{
-    try{
-      const vals = Object.values(answers);
-      const attempted = vals.length;
-      const correct = vals.filter(x=>x && x.c).length;
-      const accuracy = attempted ? Math.round(100*correct/attempted) : 0;
-      const plan_days = Object.values(planDone).filter(Boolean).length;
-      const name = (sbUser.user_metadata && sbUser.user_metadata.display_name) || sbUser.email.split("@")[0];
-      const { error } = await sb.from("user_progress").upsert({
-        user_id: sbUser.id,
-        email: sbUser.email,
-        display_name: name,
-        attempted,
-        correct,
-        accuracy,
-        plan_days,
-        mocks_count: mocks.length,
-        state: {answers, plan:planDone, mocks, bookmarks},
-        updated_at: new Date().toISOString()
-      }, { onConflict: "user_id" });
-      if(error) $("syncnote").textContent = "Cloud sync paused (" + error.message + "). Saved locally.";
-      else $("syncnote").textContent = `Signed in as ${name} (${sbUser.email}) · Synced to cloud ✓`;
-    }catch(e){
-      $("syncnote").textContent = "Offline — progress saved on this device and will sync when online.";
-    }
-  }, 500);
+  syncTimer = setTimeout(flushCloudSync, 15000);
 }
+
+document.addEventListener("visibilitychange", ()=>{ if(document.visibilityState === "hidden") flushCloudSync(); });
+window.addEventListener("pagehide", flushCloudSync);
 
 async function loadCloudState(user){
   sbUser = user;
@@ -811,7 +827,7 @@ async function loadCloudState(user){
       safeLS("crp_state",{answers,plan:planDone,mocks,bookmarks});
       refreshViews();
     }
-    scheduleCloudSync();
+    $("syncnote").textContent = `Signed in as ${name} (${user.email}) · Synced to cloud ✓`;
   }catch(e){ $("syncnote").textContent = "Offline — using local saved progress."; }
 }
 
@@ -870,6 +886,7 @@ $("auth-form").onsubmit = async e=>{
 };
 
 $("auth-logout").onclick = async ()=>{
+  await flushCloudSync();
   if(sb) await sb.auth.signOut();
   sbUser = null;
   $("auth-btn").hidden = true;
