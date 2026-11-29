@@ -167,6 +167,31 @@ select{border:1px solid var(--line);background:var(--paper);border-radius:10px;p
   nav.tabs{margin-left:0}
 }
 @media (prefers-reduced-motion:no-preference){.opt,.btn{transition:border-color .15s,background .15s}}
+/* Math Revision / Formulas */
+.fm-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:14px 0 18px}
+.fm-pills{display:flex;flex-wrap:wrap;gap:6px}
+.fm-pill{border:1px solid var(--line);background:var(--paper);border-radius:999px;padding:5px 12px;font-size:.85rem;cursor:pointer;font-weight:500}
+.fm-pill[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
+.fm-search{margin-left:auto;border:1px solid var(--line);background:var(--paper);border-radius:10px;padding:6px 11px;min-width:220px;font-size:.9rem}
+.fm-sec{margin-top:22px}
+.fm-sec h3{font-size:1.15rem;margin-bottom:10px;display:flex;align-items:center;gap:8px}
+.fm-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:12px}
+.fm-card{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.fm-card h4{font-family:var(--f-display);font-size:.98rem;margin:0 0 8px;color:var(--accent)}
+.fm-list{margin:0;padding-left:18px;display:grid;gap:5px;font-size:.93rem}
+.fm-math{font-family:var(--f-mono);font-size:.88rem;background:var(--ink-soft);padding:2px 6px;border-radius:6px;display:inline-block}
+.fm-ex{font-size:.84rem;color:var(--muted);margin-top:4px;font-family:var(--f-mono)}
+.fm-frac-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(165px,1fr));gap:8px}
+.fm-frac{background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:8px 11px;display:flex;justify-content:space-between;align-items:center;font-family:var(--f-mono);font-size:.88rem}
+.fm-frac b{color:var(--accent)}
+.fm-sq-wrap{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px}
+.fm-tbl{width:100%;border-collapse:collapse;background:var(--paper);border:1px solid var(--line);border-radius:12px;overflow:hidden;font-family:var(--f-mono);font-size:.86rem}
+.fm-tbl th,.fm-tbl td{padding:6px 10px;border-bottom:1px solid var(--line);text-align:center}
+.fm-tbl th{background:var(--ink-soft);font-family:var(--f-display);font-size:.85rem}
+.fm-tbl tr:last-child td{border-bottom:none}
+.fm-tgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(175px,1fr));gap:10px}
+.fm-tcard{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-family:var(--f-mono);font-size:.82rem;line-height:1.55}
+.fm-tcard h4{font-family:var(--f-display);font-size:.92rem;margin:0 0 6px;color:var(--accent);text-align:center;border-bottom:1px solid var(--line);padding-bottom:4px}
 </style>
 
 <header class="top">
@@ -176,6 +201,7 @@ select{border:1px solid var(--line);background:var(--paper);border-radius:10px;p
       <a href="#plan" id="tab-plan">15-day plan</a>
       <a href="#practice" id="tab-practice">Practice</a>
       <a href="#progress" id="tab-progress">Progress</a>
+      <a href="#formulas" id="tab-formulas">Formulas</a>
       <button class="btn" id="auth-signin-nav" type="button" style="padding:5px 10px;font-size:.85rem">Sign in</button>
       <button class="btn primary" id="auth-signup-nav" type="button" style="padding:5px 10px;font-size:.85rem">Sign up</button>
       <button class="btn" id="auth-btn" type="button" hidden style="padding:5px 10px;font-size:.85rem"></button>
@@ -307,6 +333,26 @@ select{border:1px solid var(--line);background:var(--paper);border-radius:10px;p
     <div class="panel" id="mockhist"></div>
     <div class="panel"><table class="tbl" id="topictbl"></table></div>
   </section>
+
+  <!-- FORMULAS / MATH REVISION -->
+  <section id="view-formulas" hidden>
+    <h2>Math Revision &amp; Formula Sheet</h2>
+    <p class="lede">Essential formulas, fraction-to-percentage conversions, divisibility rules, number types, squares &amp; cubes (1–50), and multiplication tables (11–30).</p>
+    <div class="fm-bar">
+      <div class="fm-pills" id="fm-pills">
+        <button class="fm-pill" type="button" data-sec="all" aria-pressed="true">All</button>
+        <button class="fm-pill" type="button" data-sec="mensuration" aria-pressed="false">Mensuration</button>
+        <button class="fm-pill" type="button" data-sec="algebra" aria-pressed="false">Algebra</button>
+        <button class="fm-pill" type="button" data-sec="fractions" aria-pressed="false">Fraction → %</button>
+        <button class="fm-pill" type="button" data-sec="divisibility" aria-pressed="false">Divisibility</button>
+        <button class="fm-pill" type="button" data-sec="numbers" aria-pressed="false">Number Types</button>
+        <button class="fm-pill" type="button" data-sec="squares" aria-pressed="false">Squares &amp; Cubes</button>
+        <button class="fm-pill" type="button" data-sec="tables" aria-pressed="false">Tables (11–30)</button>
+      </div>
+      <input class="fm-search" id="fm-search" type="search" placeholder="Search formulas, rules, numbers…">
+    </div>
+    <div id="fm-content"></div>
+  </section>
 </main>
 
 <script>
@@ -417,14 +463,15 @@ function safeLS(k, v){ try{ if(v===undefined) return JSON.parse(localStorage.get
 // ---------- Routing ----------
 function route(){
   const h = (location.hash||"#plan").slice(1);
-  const v = ["plan","practice","progress"].includes(h) ? h : "plan";
-  for(const n of ["plan","practice","progress"]){
+  const v = ["plan","practice","progress","formulas"].includes(h) ? h : "plan";
+  for(const n of ["plan","practice","progress","formulas"]){
     $("view-"+n).hidden = n!==v;
     const t=$("tab-"+n); if(n===v) t.setAttribute("aria-current","page"); else t.removeAttribute("aria-current");
   }
   if(v==="progress") renderProgress();
   if(v==="plan") renderPlan();
   if(v==="practice") { renderIndex(); renderCard(); }
+  if(v==="formulas") renderFormulas();
   window.scrollTo(0,0);
 }
 window.addEventListener("hashchange", route);
@@ -977,6 +1024,204 @@ $("imp-progress").onchange=async e=>{
   }catch(err){ $("io-msg").textContent="Could not read that file."; }
   e.target.value="";
 };
+
+// ---------- Math Revision / Formulas ----------
+let fmSec = "all", fmQuery = "";
+const MENSURATION = [
+  ["1. Square", ["Area = (side)²", "Perimeter = 4 × side"]],
+  ["2. Rectangle", ["Area = length × breadth", "Perimeter = 2(length + breadth)"]],
+  ["3. Circle", ["Area = πr²", "Circumference = 2πr  (r = radius)"]],
+  ["4. Sphere", ["Volume = (4/3)πr³", "Surface Area = 4πr²"]],
+  ["5. Cuboid", ["Volume = l × b × h", "Total Surface Area = 2(lb + bh + hl)"]],
+  ["6. Cube", ["Volume = (side)³", "Total Surface Area = 6 × (side)²"]],
+  ["7. Right Circular Cylinder", ["Curved Surface Area = 2πrh", "Total Surface Area = 2πrh + 2πr²", "Volume = πr²h"]],
+  ["8. Right Circular Cone", ["Curved Surface Area = πrl", "Total Surface Area = πrl + πr²", "Volume = (1/3)πr²h"]],
+  ["Symbols Used", ["r = Radius", "h = Height", "l = Slant Height (cone) or Length (cuboid)", "b = Breadth", "a = Side", "π = Pi ≈ 3.1416"]]
+];
+const ALGEBRA = [
+  ["Square Formulas", ["(a + b)² = a² + 2ab + b²", "(a - b)² = a² - 2ab + b²", "(a + 1)² = a² + 2a + 1", "(a - 1)² = a² - 2a + 1", "(a + 2)² = a² + 4a + 4"]],
+  ["Square Root & Identities", ["(√a + √b)² = a + b + 2√(ab)", "(√a - √b)² = a + b - 2√(ab)", "(√a + √b)² = (√a - √b)² + 4√(ab)", "(√a - √b)² = (√a + √b)² - 4√(ab)", "a² - b² = (a + b)(a - b)", "a² + b² = (a - b)² + 2ab", "a² + b² = (a + b)² - 2ab"]],
+  ["Cube Formulas", ["(a + b)³ = a³ + 3a²b + 3ab² + b³", "(a + b)³ = a³ + b³ + 3ab(a + b)", "(a - b)³ = a³ - 3a²b + 3ab² - b³", "(a - b)³ = a³ - b³ - 3ab(a - b)"]],
+  ["Sum & Difference of Cubes", ["a³ + b³ = (a + b)(a² - ab + b²)", "(a³ + b³) / (a + b) = a² - ab + b²", "a³ - b³ = (a - b)(a² + ab + b²)", "(a³ - b³) / (a - b) = a² + ab + b²"]]
+];
+const FRACTIONS = [
+  ["1/1","100%"],["1/2","50%"],["1/3","33.33%"],["1/4","25%"],["1/5","20%"],
+  ["1/6","16.67%"],["1/7","14.285%"],["1/8","12.5%"],["1/9","11.11%"],["1/10","10%"],
+  ["1/11","9.09%"],["1/12","8.33%"],["1/13","7.69%"],["1/14","7.1428%"],["1/15","6.667%"],
+  ["1/16","6.25%"],["1/17","5.88%"],["1/18","5.556%"],["1/19","5.263%"],["1/20","5%"],
+  ["1/21","4.76%"],["1/22","4.545%"],["1/23","4.34%"],["1/24","4.16%"],["1/25","4%"],
+  ["1/26","3.84%"],["1/27","3.70%"],["1/28","3.57%"],["1/29","3.44%"],["1/30","3.33%"],
+  ["3/4","75%"],["2/5","40%"],["3/8","37.5%"],["5/8","62.5%"],["2/3","66.66%"],
+  ["7/8","87.5%"],["7/9","77.77%"],["5/11","45.45%"],["4/9","44.44%"],["10/11","90.90%"],
+  ["3/5","60%"],["4/5","80%"],["8/10","80%"],["9/10","90%"],["7/20","35%"]
+];
+const DIVISIBILITY = [
+  ["1", "Every number is divisible by 1.", "10, 100, 1000…"],
+  ["2", "Last digit is 0, 2, 4, 6, or 8.", "32, 54, 100"],
+  ["3", "Sum of digits is divisible by 3.", "123 → 1+2+3 = 6"],
+  ["4", "Last 2 digits are divisible by 4.", "3124 → 24/4 = 6"],
+  ["5", "Last digit is 0 or 5.", "25, 105, 1000"],
+  ["6", "Number is divisible by both 2 and 3.", "816 → div by 2 ✓, div by 3 ✓"],
+  ["7", "Subtract (last digit × 2) from the rest; result is divisible by 7.", "308 → 30 − (8×2) = 14"],
+  ["8", "Last 3 digits are divisible by 8.", "17320 → 320/8 = 40"],
+  ["9", "Sum of digits is divisible by 9.", "5769 → 5+7+6+9 = 27"],
+  ["10", "Last digit is 0.", "20, 100, 970"],
+  ["11", "Difference between sum of odd-place and even-place digits is 0 or 11.", "1826 → (8+6) − (2+1) = 11"],
+  ["12", "Number is divisible by both 3 and 4.", "864 → div by 3 & 4 ✓"],
+  ["13", "Add (last digit × 4) to the rest; result is divisible by 13.", "338 → 8×4 = 32; 33 + 32 = 65"],
+  ["17", "Subtract (last digit × 5) from the rest; result is divisible by 17.", "442 → 44 − (2×5) = 34"],
+  ["19", "Add (last digit × 2) to the rest; result is divisible by 19.", "703 → 70 + (3×2) = 76"],
+  ["23", "Add (last digit × 7) to the rest; result is divisible by 23.", "414 → 41 + (4×7) = 69"]
+];
+const NUM_TYPES = [
+  ["1. Natural Numbers", "1, 2, 3, 4, 5, 6, 7, 8, 9, 10, … ∞"],
+  ["2. Whole Numbers", "0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, … ∞"],
+  ["3. Integers", "… -4, -3, -2, -1, 0, 1, 2, 3, 4 …"],
+  ["4. Positive Integers", "1, 2, 3, 4, 5, 6, 7, 8 … ∞"],
+  ["5. Negative Integers", "-1, -2, -3, -4, -5, -6, -7 … -∞"],
+  ["6. Even Numbers", "2, 4, 6, 8, 10, 12, 14 … ∞"],
+  ["7. Odd Numbers", "1, 3, 5, 7, 9, 11, 13, 17, 19 … ∞"],
+  ["8. Rational Numbers", "3, 1.77, 0, 2/3, 1/3, -3/5 … (can be written as p/q, q ≠ 0)"],
+  ["9. Irrational Numbers", "√2, 5 + √3, √2 / 3, π … (non-terminating, non-repeating)"],
+  ["10. Composite Numbers", "4, 6, 8, 9, 10, 12 … ∞ (more than 2 factors)"],
+  ["11. Prime Numbers", "2, 3, 5, 7, 11, 13, 17 … ∞ (exactly 2 factors: 1 and itself)"],
+  ["12. Real Numbers", "0, 1, 2, 2/3, 1/3, 5 + √3, -6.34, π … (all rational + irrational)"]
+];
+
+function renderFormulas(){
+  const box = $("fm-content");
+  if(!box) return;
+  box.textContent = "";
+  const q = fmQuery.trim().toLowerCase();
+  const match = txt => !q || txt.toLowerCase().includes(q);
+  const show = id => fmSec === "all" || fmSec === id;
+
+  if(show("mensuration")){
+    const items = MENSURATION.filter(([t,lines]) => match(t + " " + lines.join(" ")));
+    if(items.length){
+      const sec = el("div","fm-sec"); sec.append(el("h3",null,"1. Mensuration Formulas"));
+      const g = el("div","fm-grid");
+      for(const [t,lines] of items){
+        const c = el("div","fm-card"); c.append(el("h4",null,t));
+        const ul = el("ul","fm-list");
+        for(const l of lines) ul.append(el("li",null,l));
+        c.append(ul); g.append(c);
+      }
+      sec.append(g); box.append(sec);
+    }
+  }
+
+  if(show("algebra")){
+    const items = ALGEBRA.filter(([t,lines]) => match(t + " " + lines.join(" ")));
+    if(items.length){
+      const sec = el("div","fm-sec"); sec.append(el("h3",null,"2. Algebra Formulas"));
+      const g = el("div","fm-grid");
+      for(const [t,lines] of items){
+        const c = el("div","fm-card"); c.append(el("h4",null,t));
+        const ul = el("ul","fm-list");
+        for(const l of lines){ const li=el("li"); li.append(el("span","fm-math",l)); ul.append(li); }
+        c.append(ul); g.append(c);
+      }
+      sec.append(g); box.append(sec);
+    }
+  }
+
+  if(show("fractions")){
+    const items = FRACTIONS.filter(([f,p]) => match(f + " " + p));
+    if(items.length){
+      const sec = el("div","fm-sec"); sec.append(el("h3",null,"3. Fraction to Percentage Conversion (45 Key Values)"));
+      const g = el("div","fm-frac-grid");
+      for(const [f,p] of items){
+        const d = el("div","fm-frac");
+        d.append(el("span",null,`${f} × 100`), el("b",null,p));
+        g.append(d);
+      }
+      sec.append(g); box.append(sec);
+    }
+  }
+
+  if(show("divisibility")){
+    const items = DIVISIBILITY.filter(([n,r,ex]) => match(`divisible by ${n} ${r} ${ex}`));
+    if(items.length){
+      const sec = el("div","fm-sec"); sec.append(el("h3",null,"4. Divisibility Rules"));
+      const g = el("div","fm-grid");
+      for(const [n,r,ex] of items){
+        const c = el("div","fm-card");
+        c.append(el("h4",null,`Divisible by ${n}`), el("div",null,r), el("div","fm-ex",`Example: ${ex}`));
+        g.append(c);
+      }
+      sec.append(g); box.append(sec);
+    }
+  }
+
+  if(show("numbers")){
+    const items = NUM_TYPES.filter(([t,ex]) => match(t + " " + ex));
+    if(items.length){
+      const sec = el("div","fm-sec"); sec.append(el("h3",null,"5. Types of Numbers"));
+      const g = el("div","fm-grid");
+      for(const [t,ex] of items){
+        const c = el("div","fm-card");
+        c.append(el("h4",null,t), el("div","fm-math",ex));
+        g.append(c);
+      }
+      sec.append(g); box.append(sec);
+    }
+  }
+
+  if(show("squares")){
+    const rows = [];
+    for(let n=1; n<=50; n++){
+      const s = `${n} ${n*n} ${n*n*n}`;
+      if(match(s)) rows.push([n, n*n, n*n*n]);
+    }
+    if(rows.length){
+      const sec = el("div","fm-sec"); sec.append(el("h3",null,"6. Squares & Cubes (1 to 50)"));
+      const wrap = el("div","fm-sq-wrap");
+      const mid = Math.ceil(rows.length/2);
+      for(const chunk of [rows.slice(0,mid), rows.slice(mid)].filter(c=>c.length)){
+        const tbl = el("table","fm-tbl");
+        tbl.innerHTML = "<thead><tr><th>Number (n)</th><th>Square (n²)</th><th>Cube (n³)</th></tr></thead>";
+        const tb = el("tbody");
+        for(const [n,sq,cb] of chunk){
+          const tr = el("tr");
+          tr.innerHTML = `<td><b>${n}</b></td><td>${sq}</td><td>${cb}</td>`;
+          tb.append(tr);
+        }
+        tbl.append(tb); wrap.append(tbl);
+      }
+      sec.append(wrap); box.append(sec);
+    }
+  }
+
+  if(show("tables")){
+    const nums = [];
+    for(let n=11; n<=30; n++) if(match(`table of ${n} ${n}`)) nums.push(n);
+    if(nums.length){
+      const sec = el("div","fm-sec"); sec.append(el("h3",null,"7. Multiplication Tables (11 to 30)"));
+      const g = el("div","fm-tgrid");
+      for(const n of nums){
+        const c = el("div","fm-tcard");
+        c.append(el("h4",null,`Table of ${n}`));
+        const maxM = n <= 20 ? 12 : 10;
+        for(let m=1; m<=maxM; m++){
+          c.append(el("div",null,`${n} × ${String(m).padStart(2," ")} = ${n*m}`));
+        }
+        g.append(c);
+      }
+      sec.append(g); box.append(sec);
+    }
+  }
+
+  if(!box.children.length) box.append(el("p","empty","No matching formulas or tables found."));
+}
+
+$("fm-pills").onclick = e=>{
+  const b = e.target.closest(".fm-pill"); if(!b) return;
+  fmSec = b.dataset.sec;
+  for(const p of $("fm-pills").querySelectorAll(".fm-pill")) p.setAttribute("aria-pressed", String(p===b));
+  renderFormulas();
+};
+$("fm-search").oninput = e=>{ fmQuery = e.target.value; renderFormulas(); };
 
 // ---------- Boot ----------
 if("serviceWorker" in navigator && /^https?:/.test(location.protocol)){
