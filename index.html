@@ -17,6 +17,7 @@
   --bg:#f3f5f9; --paper:#ffffff; --ink:#18223a; --muted:#5b6478; --line:#d9deea;
   --accent:#a8326b; --accent-soft:#f6e4ed; --ink-soft:#e8ecf5;
   --good:#1f7a4d; --good-soft:#e3f3ea; --bad:#b4372b; --bad-soft:#fbe7e4; --warn:#8a5a00;
+  --tscale:1;
   --f-display:"Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
   --f-body:"Hind", "Noto Sans Devanagari", "Segoe UI", system-ui, sans-serif;
   --f-mono:"IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
@@ -38,8 +39,8 @@ header.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background
 .top .wrap{display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px;padding-block:10px}
 .brand{font-family:var(--f-display);font-weight:750;font-size:1.25rem;letter-spacing:-.01em;display:flex;align-items:center;gap:10px}
 .brand .dot{width:14px;height:14px;border-radius:50%;border:2.5px solid var(--accent);box-shadow:inset 0 0 0 2.5px var(--paper),inset 0 0 0 10px var(--accent)}
-nav.tabs{display:flex;gap:4px;margin-left:auto}
-nav.tabs a{font-family:var(--f-display);font-weight:600;text-decoration:none;color:var(--muted);padding:6px 12px;border-radius:8px}
+nav.tabs{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-left:auto}
+nav.tabs a{font-family:var(--f-display);font-weight:600;text-decoration:none;color:var(--muted);padding:6px 12px;border-radius:8px;white-space:nowrap}
 nav.tabs a[aria-current="page"]{color:var(--ink);background:var(--ink-soft)}
 nav.tabs a:focus-visible,button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .syncnote{font-size:.8rem;color:var(--muted);width:100%;}
@@ -60,7 +61,7 @@ button,select,input{font:inherit;color:inherit}
 .btn[disabled]{opacity:.45;cursor:default}
 select{border:1px solid var(--line);background:var(--paper);border-radius:10px;padding:7px 10px;max-width:100%}
 /* Exam cards */
-.exams{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:14px;margin-top:18px}
+.exams{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:14px;margin-top:18px}
 .exam{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:16px 18px;min-width:0}
 .exam h3{display:flex;justify-content:space-between;gap:8px;align-items:baseline;flex-wrap:wrap}
 .exam dl{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:10px 0 0;font-size:.92rem}
@@ -110,9 +111,9 @@ select{border:1px solid var(--line);background:var(--paper);border-radius:10px;p
 .cardhead{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .qnum{font-family:var(--f-mono);font-size:.8rem;color:var(--muted);margin-right:auto}
 .qtext{font-size:1.08rem;margin:14px 0 4px;white-space:pre-wrap;overflow-wrap:anywhere}
-.tblwrap{overflow-x:auto;margin:10px 0}
-.tblwrap table{border-collapse:collapse;font-family:var(--f-mono);font-size:.85rem;font-variant-numeric:tabular-nums}
-.tblwrap th,.tblwrap td{border:1px solid var(--line);padding:4px 10px;text-align:right;white-space:nowrap}
+.tblwrap{overflow-x:auto;-webkit-overflow-scrolling:touch;margin:10px 0}
+.tblwrap table{border-collapse:collapse;font-family:var(--f-mono);font-size:calc(.88rem * var(--tscale));font-variant-numeric:tabular-nums}
+.tblwrap th,.tblwrap td{border:1px solid var(--line);padding:calc(5px * var(--tscale)) calc(10px * var(--tscale));text-align:right;white-space:nowrap}
 .tblwrap th:first-child,.tblwrap td:first-child{text-align:left}
 .tblwrap th{background:var(--ink-soft)}
 .opts{display:grid;gap:8px;margin-top:14px}
@@ -143,12 +144,12 @@ select{border:1px solid var(--line);background:var(--paper);border-radius:10px;p
 .kpi{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
 .kpi .v{font-family:var(--f-display);font-size:1.8rem;font-weight:750;font-variant-numeric:tabular-nums}
 .kpi .l{font-size:.85rem;color:var(--muted)}
-.tbl{width:100%;border-collapse:collapse;font-size:.9rem;font-variant-numeric:tabular-nums}
-.tbl th,.tbl td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:right}
+.tbl{width:100%;border-collapse:collapse;font-size:calc(.92rem * var(--tscale));font-variant-numeric:tabular-nums}
+.tbl th,.tbl td{padding:calc(8px * var(--tscale)) calc(9px * var(--tscale));border-bottom:1px solid var(--line);text-align:right}
 .tbl th:first-child,.tbl td:first-child{text-align:left}
-.tbl th{font-family:var(--f-mono);font-size:.72rem;color:var(--muted);font-weight:400;text-transform:uppercase;letter-spacing:.05em}
+.tbl th{font-family:var(--f-mono);font-size:calc(.74rem * var(--tscale));color:var(--muted);font-weight:400;text-transform:uppercase;letter-spacing:.05em}
 .tbl tr.subj td{font-family:var(--f-display);font-weight:600;background:var(--ink-soft)}
-.panel{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin-top:16px;overflow-x:auto}
+.panel{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin-top:16px;overflow-x:auto;-webkit-overflow-scrolling:touch}
 .acc-low{color:var(--bad);font-weight:600}
 .acc-mid{color:var(--warn);font-weight:600}
 .acc-hi{color:var(--good);font-weight:600}
@@ -164,34 +165,61 @@ select{border:1px solid var(--line);background:var(--paper);border-radius:10px;p
   .index{position:static;max-height:none}
   .day{grid-template-columns:1fr}
   .day .when{display:flex;gap:10px;align-items:baseline}
-  nav.tabs{margin-left:0}
+  nav.tabs{margin-left:0;width:100%}
+}
+@media (max-width:640px){
+  .wrap{padding-left:max(12px,env(safe-area-inset-left,0px));padding-right:max(12px,env(safe-area-inset-right,0px))}
+  .top .wrap{gap:8px 10px;padding-block:9px}
+  nav.tabs{gap:5px}
+  nav.tabs a{padding:6px 10px;font-size:.92rem}
+  .card{padding:14px}
+  .panel{padding:10px 12px}
+  .kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .kpi{padding:10px 12px}
+  .kpi .v{font-size:1.35rem}
+  .fm-search{width:100%;margin-left:0;min-width:0}
+  .fm-grid,.fm-sq-wrap{grid-template-columns:1fr}
+  .fm-frac-grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,150px),1fr))}
+  .fm-tgrid{grid-template-columns:repeat(auto-fill,minmax(min(100%,210px),1fr))}
+  .fm-sizebar{width:100%}
 }
 @media (prefers-reduced-motion:no-preference){.opt,.btn{transition:border-color .15s,background .15s}}
 /* Math Revision / Formulas */
-.fm-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:14px 0 18px}
+.fm-bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:14px 0 12px}
 .fm-pills{display:flex;flex-wrap:wrap;gap:6px}
-.fm-pill{border:1px solid var(--line);background:var(--paper);border-radius:999px;padding:5px 12px;font-size:.85rem;cursor:pointer;font-weight:500}
+.fm-pill{border:1px solid var(--line);background:var(--paper);border-radius:999px;padding:6px 13px;font-size:.88rem;cursor:pointer;font-weight:500}
 .fm-pill[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
-.fm-search{margin-left:auto;border:1px solid var(--line);background:var(--paper);border-radius:10px;padding:6px 11px;min-width:220px;font-size:.9rem}
+.fm-search{margin-left:auto;border:1px solid var(--line);background:var(--paper);border-radius:10px;padding:8px 12px;min-width:220px;font-size:.92rem}
+.fm-sizebar{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:8px 12px;margin-bottom:16px;font-size:.88rem}
+.fm-sizebar .lbl{color:var(--muted);font-weight:500}
+.fm-sizebar input[type="range"]{width:120px;accent-color:var(--accent);cursor:pointer}
+.fm-size-val{font-family:var(--f-mono);font-size:.82rem;min-width:42px;text-align:center;color:var(--accent);font-weight:600}
+.fm-sbtn{border:1px solid var(--line);background:var(--bg);border-radius:8px;padding:4px 10px;cursor:pointer;font-weight:600;font-size:.85rem}
+.fm-sbtn[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
 .fm-sec{margin-top:22px}
-.fm-sec h3{font-size:1.15rem;margin-bottom:10px;display:flex;align-items:center;gap:8px}
-.fm-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:12px}
-.fm-card{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
-.fm-card h4{font-family:var(--f-display);font-size:.98rem;margin:0 0 8px;color:var(--accent)}
-.fm-list{margin:0;padding-left:18px;display:grid;gap:5px;font-size:.93rem}
-.fm-math{font-family:var(--f-mono);font-size:.88rem;background:var(--ink-soft);padding:2px 6px;border-radius:6px;display:inline-block}
-.fm-ex{font-size:.84rem;color:var(--muted);margin-top:4px;font-family:var(--f-mono)}
-.fm-frac-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(165px,1fr));gap:8px}
-.fm-frac{background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:8px 11px;display:flex;justify-content:space-between;align-items:center;font-family:var(--f-mono);font-size:.88rem}
+.fm-sec h3{font-size:1.18rem;margin-bottom:10px;display:flex;align-items:center;gap:8px}
+.fm-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr));gap:12px}
+.fm-card{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:14px 16px;min-width:0}
+.fm-card h4{font-family:var(--f-display);font-size:calc(1rem * var(--tscale));margin:0 0 8px;color:var(--accent)}
+.fm-list{margin:0;padding-left:18px;display:grid;gap:7px;font-size:calc(.95rem * var(--tscale));line-height:1.55}
+.fm-math{font-family:var(--f-mono);font-size:calc(.9rem * var(--tscale));background:var(--ink-soft);padding:4px 8px;border-radius:7px;display:inline-block;max-width:100%;overflow-wrap:anywhere;white-space:normal;line-height:1.5}
+.fm-ex{font-size:calc(.86rem * var(--tscale));color:var(--muted);margin-top:6px;font-family:var(--f-mono);overflow-wrap:anywhere}
+.fm-frac-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,170px),1fr));gap:8px}
+.fm-frac{background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:calc(9px * var(--tscale)) calc(12px * var(--tscale));display:flex;justify-content:space-between;align-items:center;gap:8px;font-family:var(--f-mono);font-size:calc(.92rem * var(--tscale))}
 .fm-frac b{color:var(--accent)}
-.fm-sq-wrap{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px}
-.fm-tbl{width:100%;border-collapse:collapse;background:var(--paper);border:1px solid var(--line);border-radius:12px;overflow:hidden;font-family:var(--f-mono);font-size:.86rem}
-.fm-tbl th,.fm-tbl td{padding:6px 10px;border-bottom:1px solid var(--line);text-align:center}
-.fm-tbl th{background:var(--ink-soft);font-family:var(--f-display);font-size:.85rem}
+.fm-sq-wrap{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr));gap:12px}
+.fm-tbl-wrap{background:var(--paper);border:1px solid var(--line);border-radius:12px;overflow-x:auto;-webkit-overflow-scrolling:touch}
+.fm-tbl{width:100%;border-collapse:collapse;font-family:var(--f-mono);font-size:calc(.94rem * var(--tscale));font-variant-numeric:tabular-nums}
+.fm-tbl th,.fm-tbl td{padding:calc(8px * var(--tscale)) calc(10px * var(--tscale));border-bottom:1px solid var(--line);text-align:center;white-space:nowrap}
+.fm-tbl th{background:var(--ink-soft);font-family:var(--f-display);font-size:calc(.9rem * var(--tscale))}
+.fm-tbl tr:nth-child(even) td{background:color-mix(in srgb,var(--ink-soft) 35%,transparent)}
 .fm-tbl tr:last-child td{border-bottom:none}
-.fm-tgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(175px,1fr));gap:10px}
-.fm-tcard{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-family:var(--f-mono);font-size:.82rem;line-height:1.55}
-.fm-tcard h4{font-family:var(--f-display);font-size:.92rem;margin:0 0 6px;color:var(--accent);text-align:center;border-bottom:1px solid var(--line);padding-bottom:4px}
+.fm-tgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,190px),1fr));gap:10px}
+.fm-tgrid.cols-1{grid-template-columns:1fr!important}
+.fm-tgrid.cols-2{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+.fm-sq-wrap.cols-1{grid-template-columns:1fr!important}
+.fm-tcard{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:calc(12px * var(--tscale)) calc(14px * var(--tscale));font-family:var(--f-mono);font-size:calc(.9rem * var(--tscale));line-height:1.65;min-width:0}
+.fm-tcard h4{font-family:var(--f-display);font-size:calc(.98rem * var(--tscale));margin:0 0 8px;color:var(--accent);text-align:center;border-bottom:1px solid var(--line);padding-bottom:5px}
 </style>
 
 <header class="top">
@@ -327,6 +355,12 @@ select{border:1px solid var(--line);background:var(--paper);border-radius:10px;p
       <button class="btn" id="exp-progress" type="button">Export progress (.json)</button>
       <label class="btn" style="display:inline-flex;align-items:center;gap:6px">Import progress<input id="imp-progress" type="file" accept=".json,application/json" hidden></label>
       <button class="btn" id="reset-progress" type="button" style="color:var(--bad)">Reset all</button>
+      <span style="display:inline-flex;gap:4px;align-items:center;margin-left:auto">
+        <span style="font-size:.82rem;color:var(--muted)">Table size:</span>
+        <button class="fm-sbtn" id="pg-dec" type="button" title="Smaller text &amp; tables">A−</button>
+        <span class="fm-size-val" id="pg-scale-val">100%</span>
+        <button class="fm-sbtn" id="pg-inc" type="button" title="Larger text &amp; tables">A+</button>
+      </span>
       <span id="io-msg" class="muted" style="font-size:.85rem;color:var(--muted)"></span>
     </div>
     <div class="kpis" id="kpis"></div>
@@ -350,6 +384,20 @@ select{border:1px solid var(--line);background:var(--paper);border-radius:10px;p
         <button class="fm-pill" type="button" data-sec="tables" aria-pressed="false">Tables (11–30)</button>
       </div>
       <input class="fm-search" id="fm-search" type="search" placeholder="Search formulas, rules, numbers…">
+    </div>
+    <div class="fm-sizebar" aria-label="Adjust text and table size">
+      <span class="lbl">Table &amp; text size:</span>
+      <button class="fm-sbtn" id="fm-dec" type="button" title="Smaller">A−</button>
+      <input id="fm-range" type="range" min="0.85" max="1.5" step="0.05" value="1" aria-label="Text and table size slider">
+      <button class="fm-sbtn" id="fm-inc" type="button" title="Larger">A+</button>
+      <span class="fm-size-val" id="fm-scale-val">100%</span>
+      <button class="fm-sbtn" id="fm-reset-sz" type="button">Reset</button>
+      <span class="lbl" style="margin-left:auto">Tables layout:</span>
+      <span style="display:inline-flex;gap:4px" id="fm-cols">
+        <button class="fm-sbtn" type="button" data-cols="auto" aria-pressed="true">Auto</button>
+        <button class="fm-sbtn" type="button" data-cols="1" aria-pressed="false">1 Col</button>
+        <button class="fm-sbtn" type="button" data-cols="2" aria-pressed="false">2 Col</button>
+      </span>
     </div>
     <div id="fm-content"></div>
   </section>
@@ -1080,6 +1128,24 @@ $("imp-progress").onchange=async e=>{
 
 // ---------- Math Revision / Formulas ----------
 let fmSec = "all", fmQuery = "";
+let fmCols = safeLS("crp_cols") || "auto";
+let tScale = parseFloat(safeLS("crp_scale")) || (window.innerWidth <= 640 ? 1.1 : 1);
+
+function applyScale(val){
+  tScale = Math.min(1.5, Math.max(0.85, Math.round(val*20)/20));
+  document.documentElement.style.setProperty("--tscale", String(tScale));
+  safeLS("crp_scale", tScale);
+  const pct = Math.round(tScale * 100) + "%";
+  if($("fm-scale-val")) $("fm-scale-val").textContent = pct;
+  if($("pg-scale-val")) $("pg-scale-val").textContent = pct;
+  if($("fm-range")) $("fm-range").value = String(tScale);
+}
+function applyColsUI(){
+  if(!$("fm-cols")) return;
+  for(const b of $("fm-cols").querySelectorAll(".fm-sbtn")) b.setAttribute("aria-pressed", String(b.dataset.cols===fmCols));
+}
+applyScale(tScale);
+applyColsUI();
 const MENSURATION = [
   ["1. Square", ["Area = (side)²", "Perimeter = 4 × side"]],
   ["2. Rectangle", ["Area = length × breadth", "Perimeter = 2(length + breadth)"]],
@@ -1229,9 +1295,10 @@ function renderFormulas(){
     }
     if(rows.length){
       const sec = el("div","fm-sec"); sec.append(el("h3",null,"6. Squares & Cubes (1 to 50)"));
-      const wrap = el("div","fm-sq-wrap");
+      const wrap = el("div","fm-sq-wrap" + (fmCols==="1" ? " cols-1" : ""));
       const mid = Math.ceil(rows.length/2);
       for(const chunk of [rows.slice(0,mid), rows.slice(mid)].filter(c=>c.length)){
+        const tw = el("div","fm-tbl-wrap");
         const tbl = el("table","fm-tbl");
         tbl.innerHTML = "<thead><tr><th>Number (n)</th><th>Square (n²)</th><th>Cube (n³)</th></tr></thead>";
         const tb = el("tbody");
@@ -1240,7 +1307,7 @@ function renderFormulas(){
           tr.innerHTML = `<td><b>${n}</b></td><td>${sq}</td><td>${cb}</td>`;
           tb.append(tr);
         }
-        tbl.append(tb); wrap.append(tbl);
+        tbl.append(tb); tw.append(tbl); wrap.append(tw);
       }
       sec.append(wrap); box.append(sec);
     }
@@ -1251,7 +1318,7 @@ function renderFormulas(){
     for(let n=11; n<=30; n++) if(match(`table of ${n} ${n}`)) nums.push(n);
     if(nums.length){
       const sec = el("div","fm-sec"); sec.append(el("h3",null,"7. Multiplication Tables (11 to 30)"));
-      const g = el("div","fm-tgrid");
+      const g = el("div","fm-tgrid" + (fmCols==="1" ? " cols-1" : fmCols==="2" ? " cols-2" : ""));
       for(const n of nums){
         const c = el("div","fm-tcard");
         c.append(el("h4",null,`Table of ${n}`));
@@ -1275,6 +1342,19 @@ $("fm-pills").onclick = e=>{
   renderFormulas();
 };
 $("fm-search").oninput = e=>{ fmQuery = e.target.value; renderFormulas(); };
+$("fm-dec").onclick = ()=>applyScale(tScale - 0.1);
+$("fm-inc").onclick = ()=>applyScale(tScale + 0.1);
+$("fm-reset-sz").onclick = ()=>applyScale(1);
+$("fm-range").oninput = e=>applyScale(parseFloat(e.target.value));
+$("pg-dec").onclick = ()=>applyScale(tScale - 0.1);
+$("pg-inc").onclick = ()=>applyScale(tScale + 0.1);
+$("fm-cols").onclick = e=>{
+  const b = e.target.closest(".fm-sbtn"); if(!b) return;
+  fmCols = b.dataset.cols;
+  safeLS("crp_cols", fmCols);
+  applyColsUI();
+  renderFormulas();
+};
 
 // ---------- Boot ----------
 if("serviceWorker" in navigator && /^https?:/.test(location.protocol)){
