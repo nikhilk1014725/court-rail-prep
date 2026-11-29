@@ -32,15 +32,18 @@
   --good:#5cc690; --good-soft:#163326; --bad:#f08a7e; --bad-soft:#3a1d1a; --warn:#e0b25a; color-scheme:dark}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
+html,body{margin:0;max-width:100%;overflow-x:clip}
 body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:16px;line-height:1.55}
 body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--paper)}
 .wrap{max-width:1180px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
 header.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--paper);border-bottom:1px solid var(--line)}
-.top .wrap{display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px;padding-block:10px}
-.brand{font-family:var(--f-display);font-weight:750;font-size:1.25rem;letter-spacing:-.01em;display:flex;align-items:center;gap:10px}
-.brand .dot{width:14px;height:14px;border-radius:50%;border:2.5px solid var(--accent);box-shadow:inset 0 0 0 2.5px var(--paper),inset 0 0 0 10px var(--accent)}
-nav.tabs{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-left:auto}
-nav.tabs a{font-family:var(--f-display);font-weight:600;text-decoration:none;color:var(--muted);padding:6px 12px;border-radius:8px;white-space:nowrap}
+.top .wrap{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;padding-block:10px}
+.brand{font-family:var(--f-display);font-weight:750;font-size:1.2rem;letter-spacing:-.01em;display:flex;align-items:center;gap:9px;white-space:nowrap}
+.brand .dot{width:14px;height:14px;flex-shrink:0;border-radius:50%;border:2.5px solid var(--accent);box-shadow:inset 0 0 0 2.5px var(--paper),inset 0 0 0 10px var(--accent)}
+.top-actions{display:flex;align-items:center;gap:6px;margin-left:auto;flex-shrink:0}
+.top-actions .btn{white-space:nowrap;padding:5px 10px;font-size:.85rem}
+nav.tabs{display:flex;flex-wrap:wrap;align-items:center;gap:4px}
+nav.tabs a{font-family:var(--f-display);font-weight:600;text-decoration:none;color:var(--muted);padding:6px 11px;border-radius:8px;white-space:nowrap}
 nav.tabs a[aria-current="page"]{color:var(--ink);background:var(--ink-soft)}
 nav.tabs a:focus-visible,button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .syncnote{font-size:.8rem;color:var(--muted);width:100%;}
@@ -165,13 +168,17 @@ select{border:1px solid var(--line);background:var(--paper);border-radius:10px;p
   .index{position:static;max-height:none}
   .day{grid-template-columns:1fr}
   .day .when{display:flex;gap:10px;align-items:baseline}
-  nav.tabs{margin-left:0;width:100%}
+  nav.tabs{order:2;width:100%;margin-left:0}
+  .syncnote{order:3}
 }
 @media (max-width:640px){
   .wrap{padding-left:max(12px,env(safe-area-inset-left,0px));padding-right:max(12px,env(safe-area-inset-right,0px))}
-  .top .wrap{gap:8px 10px;padding-block:9px}
-  nav.tabs{gap:5px}
-  nav.tabs a{padding:6px 10px;font-size:.92rem}
+  .top .wrap{gap:7px 8px;padding-block:9px}
+  .brand{font-size:1.05rem;gap:7px}
+  .top-actions .btn{padding:4px 8px;font-size:.8rem}
+  nav.tabs{gap:4px;overflow-x:auto;flex-wrap:nowrap;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+  nav.tabs::-webkit-scrollbar{display:none}
+  nav.tabs a{padding:6px 10px;font-size:.9rem}
   .card{padding:14px}
   .panel{padding:10px 12px}
   .kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
@@ -230,11 +237,13 @@ select{border:1px solid var(--line);background:var(--paper);border-radius:10px;p
       <a href="#practice" id="tab-practice">Practice</a>
       <a href="#progress" id="tab-progress">Progress</a>
       <a href="#revision" id="tab-formulas">Revision</a>
-      <button class="btn" id="auth-signin-nav" type="button" style="padding:5px 10px;font-size:.85rem">Sign in</button>
-      <button class="btn primary" id="auth-signup-nav" type="button" style="padding:5px 10px;font-size:.85rem">Sign up</button>
-      <button class="btn" id="auth-btn" type="button" hidden style="padding:5px 10px;font-size:.85rem"></button>
-      <button class="btn" id="theme-btn" type="button" title="Toggle dark/light theme" style="padding:5px 10px;font-size:.9rem">🌙</button>
     </nav>
+    <div class="top-actions">
+      <button class="btn" id="auth-signin-nav" type="button">Sign in</button>
+      <button class="btn primary" id="auth-signup-nav" type="button">Sign up</button>
+      <button class="btn" id="auth-btn" type="button" hidden></button>
+      <button class="btn" id="theme-btn" type="button" title="Toggle dark/light theme">🌙</button>
+    </div>
     <div class="syncnote" id="syncnote">Loading your saved progress…</div>
   </div>
 </header>
@@ -1358,7 +1367,7 @@ $("fm-cols").onclick = e=>{
 
 // ---------- Boot ----------
 if("serviceWorker" in navigator && /^https?:/.test(location.protocol)){
-  navigator.serviceWorker.register("sw.js").catch(()=>{});
+  navigator.serviceWorker.register("sw.js").then(r=>r.update()).catch(()=>{});
 }
 async function boot(){
   route();
