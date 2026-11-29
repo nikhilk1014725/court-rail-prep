@@ -201,7 +201,7 @@ select{border:1px solid var(--line);background:var(--paper);border-radius:10px;p
       <a href="#plan" id="tab-plan">15-day plan</a>
       <a href="#practice" id="tab-practice">Practice</a>
       <a href="#progress" id="tab-progress">Progress</a>
-      <a href="#formulas" id="tab-formulas">Formulas</a>
+      <a href="#revision" id="tab-formulas">Revision</a>
       <button class="btn" id="auth-signin-nav" type="button" style="padding:5px 10px;font-size:.85rem">Sign in</button>
       <button class="btn primary" id="auth-signup-nav" type="button" style="padding:5px 10px;font-size:.85rem">Sign up</button>
       <button class="btn" id="auth-btn" type="button" hidden style="padding:5px 10px;font-size:.85rem"></button>
@@ -462,7 +462,8 @@ function safeLS(k, v){ try{ if(v===undefined) return JSON.parse(localStorage.get
 
 // ---------- Routing ----------
 function route(){
-  const h = (location.hash||"#plan").slice(1);
+  const raw = (location.hash||"#plan").slice(1);
+  const h = raw==="revision" ? "formulas" : raw;
   const v = ["plan","practice","progress","formulas"].includes(h) ? h : "plan";
   for(const n of ["plan","practice","progress","formulas"]){
     $("view-"+n).hidden = n!==v;

@@ -1,4 +1,4 @@
-const CACHE = "crp-v6";
+const CACHE = "crp-v7";
 const ASSETS = ["./", "./index.html", "./questions.json", "./manifest.json", "./icon.svg"];
 
 self.addEventListener("install", e => {
