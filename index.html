@@ -767,7 +767,9 @@ function renderProgress(){
   const sc=stat(Q.filter(q=>q.exam.includes("SC")).map(q=>q.id));
   const rrb=stat(Q.filter(q=>q.exam.includes("RRB")).map(q=>q.id));
   const days=PLAN.filter((d,i)=>planDone["d"+(i+1)]).length;
-  for(const [v,l] of [[`${all.a} / ${all.n}`,"questions attempted"],[all.acc==null?"—":all.acc+"%","right (of attempted)"],[sc.acc==null?"—":sc.acc+"%",`Supreme Court topics · ${sc.a}/${sc.n} done`],[rrb.acc==null?"—":rrb.acc+"%",`Station Master topics · ${rrb.a}/${rrb.n} done`],[`${days} / 15`,"plan days ticked"]]){
+  const sessStats = getSessionStats();
+  const sessLabel = sessionInfo.signInAt ? `solved this session · sign-in ${fmtSignIn(sessionInfo.signInAt)}` : "solved this session";
+  for(const [v,l] of [[`${all.a} / ${all.n}`,"questions attempted"],[all.acc==null?"—":all.acc+"%","right (of attempted)"],[`${sessStats.attempted} (${sessStats.correct} ✓)`,sessLabel],[sc.acc==null?"—":sc.acc+"%",`Supreme Court topics · ${sc.a}/${sc.n} done`],[rrb.acc==null?"—":rrb.acc+"%",`Station Master topics · ${rrb.a}/${rrb.n} done`],[`${days} / 15`,"plan days ticked"]]){
     const d=el("div","kpi"); d.append(el("div","v",v), el("div","l",l)); k.append(d);
   }
   const mh=$("mockhist"); mh.replaceChildren(); mh.append(el("h3",null,"Mock tests"));
@@ -795,13 +797,44 @@ function renderProgress(){
 const SB_URL = "https://yghgnwmfahefpadnbhfx.supabase.co";
 const SB_KEY = "sb_publishable_dpCRd8681qpIU7qiArG3tw_yOY8QduT";
 let sb = null, sbUser = null, syncTimer = null;
+let sessionInfo = { userId: null, signInAt: null, solvedIds: {}, correctIds: {}, baseAttempted: 0, baseCorrect: 0 };
+
+function loadSessionStorage(){
+  try{
+    const s = JSON.parse(sessionStorage.getItem("crp_session")||"null");
+    if(s && typeof s==="object") sessionInfo = Object.assign({ userId:null, signInAt:null, solvedIds:{}, correctIds:{}, baseAttempted:0, baseCorrect:0 }, s);
+  }catch(e){}
+}
+function saveSessionStorage(){
+  try{ sessionStorage.setItem("crp_session", JSON.stringify(sessionInfo)); }catch(e){}
+}
+loadSessionStorage();
+
+function fmtSignIn(iso){
+  if(!iso) return "—";
+  try{ return new Date(iso).toLocaleString("en-IN",{timeZone:"Asia/Kolkata",day:"numeric",month:"short",hour:"2-digit",minute:"2-digit",hour12:true}) + " IST"; }
+  catch(e){ return iso; }
+}
+function getSessionStats(){
+  const keys = Object.keys(sessionInfo.solvedIds||{});
+  const localAtt = keys.length;
+  const localCor = keys.filter(id=>sessionInfo.correctIds && sessionInfo.correctIds[id]).length;
+  return { attempted: (sessionInfo.baseAttempted||0) + localAtt, correct: (sessionInfo.baseCorrect||0) + localCor };
+}
+function recordSessionAnswer(q, rec){
+  if(q && q.id && rec){
+    sessionInfo.solvedIds[q.id] = true;
+    sessionInfo.correctIds[q.id] = !!rec.c;
+    saveSessionStorage();
+  }
+}
 
 function localStore(note){
   const saved=safeLS("crp_state")||{};
   answers=saved.answers||{}; planDone=saved.plan||{}; mocks=saved.mocks||[]; bookmarks=saved.bookmarks||{};
   const persist=()=>safeLS("crp_state",{answers,plan:planDone,mocks,bookmarks});
   $("syncnote").textContent=note;
-  return {mode:"local", saveAnswer:persist, clearAnswer:persist, savePlan:persist, saveMock:persist, saveBookmarks:persist, syncNow:persist};
+  return {mode:"local", saveAnswer:(q,rec)=>{ recordSessionAnswer(q,rec); persist(); }, clearAnswer:persist, savePlan:persist, saveMock:persist, saveBookmarks:persist, syncNow:persist};
 }
 
 let syncDirty = false;
@@ -817,6 +850,7 @@ async function flushCloudSync(){
     const accuracy = attempted ? Math.round(100*correct/attempted) : 0;
     const plan_days = Object.values(planDone).filter(Boolean).length;
     const name = (sbUser.user_metadata && sbUser.user_metadata.display_name) || sbUser.email.split("@")[0];
+    const sess = getSessionStats();
     const { error } = await sb.from("user_progress").upsert({
       user_id: sbUser.id,
       email: sbUser.email,
@@ -826,14 +860,14 @@ async function flushCloudSync(){
       accuracy,
       plan_days,
       mocks_count: mocks.length,
-      state: {answers, plan:planDone, mocks, bookmarks},
+      state: {answers, plan:planDone, mocks, bookmarks, lastSignInAt: sessionInfo.signInAt, sessionAttempted: sess.attempted, sessionCorrect: sess.correct},
       updated_at: new Date().toISOString()
     }, { onConflict: "user_id" });
     if(error){
       syncDirty = true;
       $("syncnote").textContent = "Cloud sync paused (" + error.message + "). Saved locally.";
     } else {
-      $("syncnote").textContent = `Signed in as ${name} (${sbUser.email}) · Synced to cloud ✓`;
+      $("syncnote").textContent = `Signed in as ${name} · This session: ${sess.attempted} solved · Last sign-in: ${fmtSignIn(sessionInfo.signInAt)} · Synced ✓`;
     }
   }catch(e){
     syncDirty = true;
@@ -852,7 +886,7 @@ function scheduleCloudSync(){
 document.addEventListener("visibilitychange", ()=>{ if(document.visibilityState === "hidden") flushCloudSync(); });
 window.addEventListener("pagehide", flushCloudSync);
 
-async function loadCloudState(user){
+async function loadCloudState(user, isFreshSignIn){
   sbUser = user;
   const name = (user.user_metadata && user.user_metadata.display_name) || user.email.split("@")[0];
   $("auth-signin-nav").hidden = true;
@@ -860,6 +894,13 @@ async function loadCloudState(user){
   $("auth-btn").hidden = false;
   $("auth-btn").textContent = "👤 " + name;
   $("syncnote").textContent = `Signed in as ${name} · Syncing…`;
+  if(isFreshSignIn){
+    sessionInfo = { userId: user.id, signInAt: user.last_sign_in_at || new Date().toISOString(), solvedIds: {}, correctIds: {}, baseAttempted: 0, baseCorrect: 0 };
+    saveSessionStorage();
+  } else if(sessionInfo.userId !== user.id){
+    sessionInfo = { userId: user.id, signInAt: user.last_sign_in_at || new Date().toISOString(), solvedIds: {}, correctIds: {}, baseAttempted: 0, baseCorrect: 0 };
+    saveSessionStorage();
+  }
   try{
     const { data, error } = await sb.from("user_progress").select("state").eq("user_id", user.id).maybeSingle();
     if(error){ $("syncnote").textContent = "Cloud load note: " + error.message; return; }
@@ -872,10 +913,20 @@ async function loadCloudState(user){
         const seen = new Set(mocks.map(m=>m.id));
         for(const m of cs.mocks) if(m && m.id && !seen.has(m.id)) mocks.push(m);
       }
+      if(!isFreshSignIn && cs.lastSignInAt && !Object.keys(sessionInfo.solvedIds).length){
+        sessionInfo.signInAt = cs.lastSignInAt;
+        sessionInfo.baseAttempted = cs.sessionAttempted || 0;
+        sessionInfo.baseCorrect = cs.sessionCorrect || 0;
+        saveSessionStorage();
+      }
       safeLS("crp_state",{answers,plan:planDone,mocks,bookmarks});
       refreshViews();
     }
-    $("syncnote").textContent = `Signed in as ${name} (${user.email}) · Synced to cloud ✓`;
+    if(isFreshSignIn){ syncDirty = true; await flushCloudSync(); }
+    else {
+      const sess = getSessionStats();
+      $("syncnote").textContent = `Signed in as ${name} · This session: ${sess.attempted} solved · Last sign-in: ${fmtSignIn(sessionInfo.signInAt)} · Synced ✓`;
+    }
   }catch(e){ $("syncnote").textContent = "Offline — using local saved progress."; }
 }
 
@@ -888,7 +939,8 @@ function updateAuthModal(mode){
     $("auth-title").textContent = "Your Account";
     $("auth-form").hidden = true;
     $("auth-signed-in").hidden = false;
-    $("auth-who").textContent = `Signed in as ${name} (${sbUser.email}). Your progress syncs automatically.`;
+    const sess = getSessionStats();
+    $("auth-who").textContent = `Signed in as ${name} (${sbUser.email}). Last sign-in: ${fmtSignIn(sessionInfo.signInAt)}. Solved this session: ${sess.attempted} (${sess.correct} correct).`;
   } else {
     $("auth-form").hidden = false;
     $("auth-signed-in").hidden = true;
@@ -920,7 +972,7 @@ $("auth-form").onsubmit = async e=>{
     if(error){ $("auth-msg").textContent = error.message; return; }
     if(data.session && data.user){
       $("auth-modal").hidden = true;
-      await loadCloudState(data.user);
+      await loadCloudState(data.user, true);
     } else {
       $("auth-msg").textContent = "Account created! Check your email to confirm, then sign in.";
     }
@@ -930,7 +982,7 @@ $("auth-form").onsubmit = async e=>{
   const { data, error } = await sb.auth.signInWithPassword({ email, password });
   if(error){ $("auth-msg").textContent = error.message; return; }
   $("auth-modal").hidden = true;
-  if(data.user) await loadCloudState(data.user);
+  if(data.user) await loadCloudState(data.user, true);
 };
 
 $("auth-logout").onclick = async ()=>{
@@ -956,7 +1008,7 @@ async function initStore(){
     }
     return {
       mode:"supabase",
-      saveAnswer:scheduleCloudSync,
+      saveAnswer:(q,rec)=>{ recordSessionAnswer(q,rec); scheduleCloudSync(); },
       clearAnswer:scheduleCloudSync,
       savePlan:scheduleCloudSync,
       saveMock:scheduleCloudSync,
